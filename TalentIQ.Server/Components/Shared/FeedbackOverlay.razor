@@ -1,0 +1,78 @@
+﻿@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@if (IsVisible)
+{
+    <div class="feedback-overlay @(IsSuccess ? "feedback-success" : "feedback-fail")"
+         id="feedback-overlay">
+        <MudPaper Elevation="8" Class="feedback-card pa-8 text-center rounded-xl">
+            @if (IsSuccess)
+            {
+                <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                         Color="Color.Success"
+                         Style="font-size:64px;" Class="mb-3" />
+                <MudText Typo="Typo.h5" Style="font-weight:700;" Class="mb-2">
+                    All Tests Passed!
+                </MudText>
+                <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-2">
+                    @Message
+                </MudText>
+                @if (Score > 0)
+                {
+                    <MudChip T="string" Color="Color.Success" Size="Size.Large"
+                             Icon="@Icons.Material.Filled.Star">
+                        Score: @Score / 100
+                    </MudChip>
+                }
+            }
+            else
+            {
+                <MudIcon Icon="@Icons.Material.Filled.Cancel"
+                         Color="Color.Error"
+                         Style="font-size:64px;" Class="mb-3" />
+                <MudText Typo="Typo.h5" Style="font-weight:700;" Class="mb-2">
+                    Tests Failed
+                </MudText>
+                <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-2">
+                    @Message
+                </MudText>
+            }
+
+            <MudButton Variant="Variant.Outlined"
+                       Class="mt-4"
+                       OnClick="@(() => OnDismiss.InvokeAsync())">
+                Dismiss
+            </MudButton>
+        </MudPaper>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible  { get; set; }
+    [Parameter] public bool IsSuccess  { get; set; }
+    [Parameter] public string Message  { get; set; } = string.Empty;
+    [Parameter] public int Score       { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    private IJSObjectReference? _feedbackModule;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsVisible)
+        {
+            _feedbackModule ??= await JS.InvokeAsync<IJSObjectReference>(
+                "import", "/js/feedback.js");
+
+            if (IsSuccess)
+                await _feedbackModule.InvokeVoidAsync("triggerConfetti");
+            else
+                await _feedbackModule.InvokeVoidAsync("triggerShake", "feedback-overlay");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_feedbackModule is not null)
+            await _feedbackModule.DisposeAsync();
+    }
+}

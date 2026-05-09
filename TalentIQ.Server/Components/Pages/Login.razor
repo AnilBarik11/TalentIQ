@@ -1,0 +1,250 @@
+﻿@page "/login"
+@using TalentIQ.Server.Models
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager Nav
+@inject TalentIQ.Server.Services.TokenService TokenService
+@using MudBlazor
+@rendermode InteractiveServer
+@inject IJSRuntime JS
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<PageTitle>Sign In — TalentIQ</PageTitle>
+
+<div class="page-root">
+    <div class="login-card">
+        
+        <div class="login-header text-center">
+            <MudText Typo="Typo.h5" Class="title-text">Sign In</MudText>
+            <MudText Typo="Typo.body2" Class="subtitle-text">Enter your credentials to continue.</MudText>
+        </div>
+
+        <div class="form-body">
+            @* EMAIL *@
+            <div class="input-group">
+                <label class="custom-label">Email Address</label>
+                <div class="single-box-wrapper">
+                    <MudTextField @bind-Value="email"
+                                  Placeholder="name@company.com"
+                                  Variant="Variant.Text"
+                                  Underline="false"
+                                  FullWidth="true"
+                                  Margin="Margin.None"
+                                  Class="input-reset" />
+                </div>
+            </div>
+
+            @* PASSWORD *@
+            <div class="input-group">
+                <div class="d-flex justify-space-between align-center">
+                    <label class="custom-label">Password</label>
+                    <MudLink Href="/forgot-password" Class="forgot-link">Forgot?</MudLink>
+                </div>
+                <div class="single-box-wrapper">
+                    <MudTextField @bind-Value="password"
+                                  Placeholder="••••••••"
+                                  InputType="InputType.Password"
+                                  Variant="Variant.Text"
+                                  Underline="false"
+                                  FullWidth="true"
+                                  Margin="Margin.None"
+                                  Class="input-reset" />
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="error-box">
+                    <MudText Typo="Typo.caption">@errorMessage</MudText>
+                </div>
+            }
+
+            <MudButton Variant="Variant.Filled"
+                       Class="login-btn mt-4"
+                       FullWidth="true"
+                       OnClick="HandleLogin"
+                       Disabled="isLoading">
+                @if (isLoading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                }
+                Continue
+            </MudButton>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* 1. INPUT RESET & TEXT COLORS */
+    .input-reset {
+        margin-top: 0 !important;
+        width: 100% !important;
+    }
+
+        .input-reset .mud-input-control-input-container {
+            padding: 0 !important;
+        }
+
+        .input-reset input {
+            height: 48px !important;
+            width: 100% !important;
+            padding-left: 16px !important;
+            padding-right: 16px !important;
+            color: #F8FAFC !important; /* Off-white text */
+            background: transparent !important;
+            font-size: 0.95rem !important;
+        }
+
+    /* 2. THE WRAPPERS (Color Update) */
+    .single-box-wrapper {
+        background: #0F172A; /* Deep Navy Inset */
+        border: 1px solid #1E293B; /* Slate border */
+        border-radius: 10px;
+        overflow: hidden;
+        transition: all 0.2s ease-in-out;
+        display: flex;
+        align-items: center;
+        height: 50px;
+        width: 100%;
+    }
+
+        .single-box-wrapper:focus-within {
+            border-color: #38B2AC; /* Teal focus border for a pop of color */
+            background: #111827;
+            box-shadow: 0 0 0 1px #38B2AC;
+        }
+
+    /* 3. LAYOUT & TYPOGRAPHY COLORS */
+    .page-root {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #020617; /* Very deep navy/black */
+    }
+
+    .login-card {
+        width: 100%;
+        max-width: 400px;
+        padding: 48px;
+        background: #0B0E14; /* Solid Dark Gray-Black */
+        border: 1px solid #1E293B;
+        border-radius: 16px;
+        box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+    }
+
+    .title-text {
+        color: #FFFFFF;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+    }
+
+    .subtitle-text {
+        color: #64748B; /* Slate gray */
+        margin-bottom: 32px;
+    }
+
+    .custom-label {
+        color: #94A3B8; /* Muted label color */
+        font-size: 0.75rem;
+        margin-bottom: 8px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .forgot-link {
+        color: #64748B !important;
+        font-size: 0.75rem;
+        text-decoration: none !important;
+    }
+
+        .forgot-link:hover {
+            color: #38B2AC !important;
+        }
+
+    .error-box {
+        color: #FB7185; /* Soft red text */
+        background: rgba(251, 113, 133, 0.1);
+        padding: 10px 14px;
+        border-radius: 8px;
+        margin-top: 16px;
+        border: 1px solid rgba(251, 113, 133, 0.2);
+    }
+
+    /* 4. BUTTON COLOR COMBINATION */
+    .login-btn {
+        background: #F8FAFC !important; /* Brightest element */
+        color: #020617 !important; /* Dark text on white button */
+        font-weight: 800 !important;
+        height: 50px !important;
+        text-transform: none !important;
+        border-radius: 10px !important;
+        font-size: 1rem !important;
+    }
+
+        .login-btn:hover {
+            background: #E2E8F0 !important;
+            transform: translateY(-1px);
+        }
+</style>
+
+@code {
+    private string email = string.Empty;
+    private string password = string.Empty;
+    private string errorMessage = string.Empty;
+    private bool isLoading = false;
+
+    private async Task HandleLogin()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync(
+                "/api/account/login",
+                new { Email = email, Password = password });
+
+            if (!response.IsSuccessStatusCode)
+            {
+                errorMessage = "Invalid email or password.";
+                isLoading = false;
+                return;
+            }
+
+            // Read role from response
+            var data = await response.Content
+                .ReadFromJsonAsync<LoginResponse>();
+
+            if (data is not null)
+            {
+                // Store role in localStorage for dashboard to read
+                await JS.InvokeVoidAsync(
+                    "localStorage.setItem", "userRole", data.Role);
+                await JS.InvokeVoidAsync(
+                    "localStorage.setItem", "userName", data.FullName);
+                await JS.InvokeVoidAsync(
+                    "localStorage.setItem", "userId", data.Email);
+            }
+
+            Nav.NavigateTo("/dashboard", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private record LoginResponse(
+        bool Success,
+        string Role,
+        string FullName,
+        string Email);
+}

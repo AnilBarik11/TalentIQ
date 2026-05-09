@@ -1,0 +1,132 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
+
+<MudThemeProvider Theme="_theme" IsDarkMode="true" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<style>
+    @@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+
+    body {
+        background-color: #0a0a18;
+        color: white;
+        font-family: 'DM Sans', sans-serif;
+    }
+
+    .mud-appbar {
+        background: rgba(10, 10, 24, 0.8) ;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        height: 56px ;
+        position: fixed;
+    }
+
+    .user-pill {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 50px;
+        padding: 4px 12px 4px 6px;
+    }
+
+    .mud-main-content {
+        padding-top: 64px;
+        background: #0a0a18;
+        min-height: 100vh;
+    }
+
+    .signup-btn:hover {
+        transform: translateY(-2px); /* Lifts the button slightly */
+        box-shadow: 0 6px 20px rgba(108, 99, 255, 0.5) !important;
+        filter: brightness(1.1); /* Makes the colors pop more */
+    }
+
+    .signup-btn:active {
+        transform: translateY(0); /* Squishes back down when clicked */
+    }
+</style>
+
+<MudLayout>
+    <MudAppBar Elevation="0" Fixed="true">
+        @* Wrapper to force horizontal flow *@
+        <div style="display: flex; flex-direction: row; align-items: center; width: 100%; height: 100%;">
+        
+            @* --- LEFT SIDE: Logo --- *@
+            <MudLink Href="/" Underline="Underline.None" Style="display: flex; align-items: center; white-space: nowrap; flex-shrink: 0;">
+                <div style="width: 28px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, #6C63FF, #48CAE4); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <MudIcon Icon="@Icons.Material.Rounded.Code" Style="color: #fff; font-size: 16px;" />
+                </div>
+                <MudText Style="color: #fff; font-weight: 700; font-size: 1.1rem; margin-left: 10px; line-height: 1; white-space: nowrap;">
+                    Talent<span style="color: #8B83FF;">IQ</span>
+                </MudText>
+            </MudLink>
+
+            @* Pushes everything after this to the far right *@
+            <MudSpacer />
+
+            @* --- RIGHT SIDE: Auth Section --- *@
+            <AuthorizeView>
+                <Authorized>
+                    <div class="user-pill" style="display: flex; align-items: center; flex-shrink: 0;">
+                        <MudAvatar Style="background:#6C63FF; width:24px; height:24px; font-size:10px; font-weight:700;">
+                            @GetInitial(context.User.Identity?.Name)
+                        </MudAvatar>
+                        <div class="d-flex flex-column" style="margin-left: 8px; white-space: nowrap;">
+                            <MudText Style="color:#fff; font-size:0.75rem; font-weight:600; line-height:1;">@GetFirstName(context.User.Identity?.Name)</MudText>
+                            <MudText Style="color:rgba(255,255,255,0.4); font-size:0.6rem;">Free</MudText>
+                        </div>
+                    </div>
+                </Authorized>
+                <NotAuthorized>
+                    <MudStack Row="true" Spacing="3" Style="align-items: center; flex-shrink: 0;margin-left:auto;">
+                        @* --- Refined Login Button --- *@
+                        <MudButton Href="/login"
+                                   Variant="Variant.Text"
+                                   Size="Size.Small"
+                                   Style="background: linear-gradient(135deg, #6C63FF 0%, #3BA8E0 100%); color: white; text-transform: none; border-radius: 8px; font-weight: 700; height: 36px; padding: 0 20px; box-shadow: 0 4px 15px rgba(108, 99, 255, 0.3); transition: all 0.3s ease;"
+                                   Class="signup-btn">
+                            Login
+                        </MudButton>
+
+                        @* --- Eye-Catching Sign Up Button --- *@
+                        <MudButton Href="/register"
+                                   Variant="Variant.Filled"
+                                   Size="Size.Small"
+                                   Style="background: linear-gradient(135deg, #6C63FF 0%, #3BA8E0 100%); color: white; text-transform: none; border-radius: 8px; font-weight: 700; height: 36px; padding: 0 20px; box-shadow: 0 4px 15px rgba(108, 99, 255, 0.3); transition: all 0.3s ease;"
+                                   Class="signup-btn">
+                            Sign Up Free
+                        </MudButton>
+                    </MudStack>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </MudAppBar>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="pa-8">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private string GetInitial(string? name) => string.IsNullOrEmpty(name) ? "?" : name[0].ToString().ToUpper();
+    private string GetFirstName(string? name) => string.IsNullOrEmpty(name) ? "User" : name.Split(' ')[0];
+
+    private MudTheme _theme = new MudTheme
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#6C63FF",
+            AppbarBackground = "#0a0a18",
+            Background = "#0a0a18",
+            Surface = "#121221",
+        }
+    };
+}

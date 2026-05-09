@@ -1,0 +1,30 @@
+﻿@using TalentIQ.Server.Models.Enums
+
+<MudChip T="string"
+         Size="Size.Small"
+         Color="@GetColor()"
+         Icon="@GetIcon()">
+    @Status.ToString()
+</MudChip>
+
+@code {
+    [Parameter, EditorRequired] public InterviewStatus Status { get; set; }
+
+    private Color GetColor() => Status switch
+    {
+        InterviewStatus.Scheduled   => Color.Info,
+        InterviewStatus.InProgress  => Color.Warning,
+        InterviewStatus.Completed   => Color.Success,
+        InterviewStatus.Cancelled   => Color.Error,
+        _                           => Color.Default
+    };
+
+    private string GetIcon() => Status switch
+    {
+        InterviewStatus.Scheduled   => Icons.Material.Filled.Schedule,
+        InterviewStatus.InProgress  => Icons.Material.Filled.PlayArrow,
+        InterviewStatus.Completed   => Icons.Material.Filled.CheckCircle,
+        InterviewStatus.Cancelled   => Icons.Material.Filled.Cancel,
+        _                           => Icons.Material.Filled.Circle
+    };
+}

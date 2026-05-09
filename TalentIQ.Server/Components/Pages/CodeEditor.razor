@@ -1,0 +1,259 @@
+﻿@page "/editor/{InterviewId:guid}"
+@implements IAsyncDisposable
+@inject CodeExecutionService CodeSvc
+@inject InterviewService InterviewSvc
+@inject IJSRuntime JS
+@inject AuthenticationStateProvider AuthState
+@rendermode InteractiveServer
+
+<PageTitle>Code Editor — TalentIQ</PageTitle>
+
+<MudGrid Style="height: calc(100vh - 80px);">
+
+    @* ── Left panel: editor ── *@
+    <MudItem xs="12" md="8" Style="display:flex; flex-direction:column; height:100%;">
+        <MudPaper Elevation="2" Style="flex:1; display:flex; flex-direction:column; overflow:hidden;">
+
+            @* toolbar *@
+            <MudStack Row="true" AlignItems="AlignItems.Center"
+                      Spacing="2" Class="pa-2"
+                      Style="border-bottom: 1px solid var(--mud-palette-divider);">
+                <MudSelect Value="selectedLanguage"
+                        ValueChanged="@((string lang) => OnLanguageChanged(lang))"
+                        Label="Language"
+                        Variant="Variant.Outlined"
+                        Margin="Margin.Dense"
+                        Style="width:160px;">
+
+                @foreach (var lang in CodeExecutionService.SupportedLanguages)
+                {
+                    <MudSelectItem Value="@lang">@lang</MudSelectItem>
+                }
+
+                </MudSelect>
+                <MudSpacer />
+                <MudChip T="string" Size="Size.Small"
+                         Color="@(lastResult?.IsSuccess == true ? Color.Success
+                                : lastResult is null ? Color.Default : Color.Error)">
+                    @(lastResult?.StatusLabel ?? "Ready")
+                </MudChip>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @if (lastResult is not null)
+                    { <span>@lastResult.ExecutionTimeMs ms · @lastResult.MemoryKb KB</span> }
+                </MudText>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.PlayArrow"
+                           OnClick="RunCode"
+                           Disabled="isRunning">
+                    @(isRunning ? "Running…" : "Run")
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Success"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Send"
+                           OnClick="SubmitCode"
+                           Disabled="isRunning">
+                    Submit
+                </MudButton>
+            </MudStack>
+
+            @* Monaco container *@
+            <div id="monaco-container"
+                 style="flex:1; min-height:0; width:100%;"></div>
+        </MudPaper>
+    </MudItem>
+
+    @* ── Right panel: output + stdin ── *@
+    <MudItem xs="12" md="4" Style="display:flex; flex-direction:column; height:100%; gap:8px;">
+
+        @* Stdin *@
+        <MudPaper Elevation="2" Class="pa-3" Style="flex:0 0 auto;">
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Stdin (optional)</MudText>
+            <MudTextField @bind-Value="stdin"
+                          Lines="3"
+                          Variant="Variant.Outlined"
+                          Placeholder="Input for your program…"
+                          Style="font-family: monospace; font-size: 13px;" />
+        </MudPaper>
+
+        @* Output *@
+        <MudPaper Elevation="2" Class="pa-3" Style="flex:1; overflow-y:auto;">
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Output</MudText>
+
+            @if (isRunning)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                <MudText Typo="Typo.body2" Class="mt-2" Color="Color.Secondary">
+                    Executing…
+                </MudText>
+            }
+            else if (lastResult is not null)
+            {
+                <MudAlert Severity="@(lastResult.IsSuccess
+                                    ? Severity.Success : Severity.Error)"
+                          Class="mb-2" Dense="true">
+                    @lastResult.StatusLabel
+                </MudAlert>
+
+                <pre style="font-family:monospace; font-size:13px;
+                            white-space:pre-wrap; word-break:break-word;
+                            color:var(--mud-palette-text-primary);
+                            background:var(--mud-palette-background-grey);
+                            padding:8px; border-radius:6px; margin:0;">@lastResult.Output</pre>
+
+                @if (!string.IsNullOrEmpty(lastResult.ErrorMessage) && !lastResult.IsSuccess)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error" Class="mt-2">
+                        @lastResult.ErrorMessage
+                    </MudText>
+                }
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Hit Run to execute your code.
+                </MudText>
+            }
+        </MudPaper>
+
+        @* Submission history *@
+        @if (submissions.Any())
+        {
+            <MudPaper Elevation="2" Class="pa-3" Style="flex:0 0 auto; max-height:200px; overflow-y:auto;">
+                <MudText Typo="Typo.subtitle2" Class="mb-2">Submissions</MudText>
+                @foreach (var sub in submissions.Take(5))
+                {
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center" Class="mb-1">
+                        <MudChip T="string" Size="Size.Small"
+                                 Color="@(sub.Status == SubmissionStatus.Accepted
+                                         ? Color.Success : Color.Error)">
+                            @sub.Status
+                        </MudChip>
+                        <MudText Typo="Typo.caption">@sub.Language</MudText>
+                        <MudSpacer />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @sub.SubmittedAt.ToString("HH:mm:ss")
+                        </MudText>
+                    </MudStack>
+                }
+            </MudPaper>
+        }
+    </MudItem>
+</MudGrid>
+
+@* Confetti canvas *@
+<canvas id="confetti-canvas"
+        style="position:fixed; top:0; left:0; width:100%; height:100%;
+               pointer-events:none; z-index:9999; display:none;"></canvas>
+
+@code {
+    [Parameter] public Guid InterviewId { get; set; }
+
+    private IJSObjectReference? _monacoModule;
+    private string selectedLanguage = "csharp";
+    private string stdin = string.Empty;
+    private bool isRunning;
+    private ExecutionResult? lastResult;
+    private List<Submission> submissions = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _monacoModule = await JS.InvokeAsync<IJSObjectReference>(
+            "import", "/js/monaco.js");
+        await _monacoModule.InvokeVoidAsync(
+            "initMonaco", "monaco-container", selectedLanguage, (string?)null);
+
+        submissions = await InterviewSvc.GetSubmissionsAsync(InterviewId);
+        StateHasChanged();
+    }
+
+    private async Task OnLanguageChanged(string lang)
+    {
+        selectedLanguage = lang;
+        if (_monacoModule is not null)
+            await _monacoModule.InvokeVoidAsync("setLanguage", lang);
+    }
+
+    private async Task RunCode()
+    {
+        if (_monacoModule is null) return;
+        var code = await _monacoModule.InvokeAsync<string>("getCode");
+        if (string.IsNullOrWhiteSpace(code)) return;
+
+        isRunning = true;
+        lastResult = null;
+        StateHasChanged();
+
+        lastResult = await CodeSvc.ExecuteAsync(code, selectedLanguage, stdin);
+        isRunning = false;
+        StateHasChanged();
+    }
+
+    private async Task SubmitCode()
+    {
+        if (_monacoModule is null) return;
+        var code = await _monacoModule.InvokeAsync<string>("getCode");
+        if (string.IsNullOrWhiteSpace(code)) return;
+
+        isRunning = true;
+        lastResult = null;
+        StateHasChanged();
+
+        lastResult = await CodeSvc.ExecuteAndSaveAsync(
+            InterviewId, code, selectedLanguage, stdin);
+
+        isRunning = false;
+        submissions = await InterviewSvc.GetSubmissionsAsync(InterviewId);
+
+        if (lastResult.IsSuccess)
+            await FireConfetti();
+
+        StateHasChanged();
+    }
+
+    private async Task FireConfetti()
+    {
+        await JS.InvokeVoidAsync("eval", """
+            (() => {
+              const c = document.getElementById('confetti-canvas');
+              c.style.display = 'block';
+              const ctx = c.getContext('2d');
+              c.width = window.innerWidth; c.height = window.innerHeight;
+              const pieces = Array.from({length:120}, () => ({
+                x: Math.random()*c.width, y: Math.random()*c.height - c.height,
+                r: Math.random()*6+4, d: Math.random()*120,
+                color: ['#7c6af7','#1d9e75','#ef9f27','#d4537e','#378add'][Math.floor(Math.random()*5)],
+                tilt: Math.random()*10-10, tiltAngle: 0, tiltSpeed: Math.random()*0.1+0.05
+              }));
+              let frame = 0;
+              const draw = () => {
+                ctx.clearRect(0,0,c.width,c.height);
+                pieces.forEach(p => {
+                  ctx.beginPath(); ctx.fillStyle = p.color;
+                  ctx.ellipse(p.x, p.y, p.r, p.r*0.4, p.tilt, 0, Math.PI*2);
+                  ctx.fill();
+                  p.y += Math.cos(p.d)+2; p.x += Math.sin(frame*0.01)*2;
+                  p.tilt += p.tiltSpeed;
+                  if (p.y > c.height) { p.y = -20; p.x = Math.random()*c.width; }
+                });
+                frame++;
+                if (frame < 180) requestAnimationFrame(draw);
+                else { ctx.clearRect(0,0,c.width,c.height); c.style.display='none'; }
+              };
+              draw();
+            })()
+        """);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_monacoModule is not null)
+        {
+            await _monacoModule.InvokeVoidAsync("disposeEditor");
+            await _monacoModule.DisposeAsync();
+        }
+    }
+}

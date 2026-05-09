@@ -1,0 +1,105 @@
+﻿@using TalentIQ.Server.Models
+@using TalentIQ.Server.Models.Enums
+
+<MudPaper Elevation="3" Class="pa-4 rounded-lg interview-card" Style="transition: box-shadow 0.2s;">
+    <MudStack Spacing="2">
+
+        <!-- Title + Status -->
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudText Typo="Typo.subtitle1" Style="font-weight:600; flex:1;">
+                @Interview.Title
+            </MudText>
+            <StatusBadge Status="Interview.Status" />
+        </MudStack>
+
+        <!-- Participants -->
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            <MudIcon Icon="@Icons.Material.Outlined.Person"
+                     Size="Size.Small" Color="Color.Secondary" />
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                @GetParticipantLabel()
+            </MudText>
+        </MudStack>
+
+        <!-- Date / Time -->
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            <MudIcon Icon="@Icons.Material.Outlined.Schedule"
+                     Size="Size.Small" Color="Color.Secondary" />
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                @Interview.ScheduledAt.ToString("MMM d, yyyy · HH:mm UTC")
+            </MudText>
+        </MudStack>
+
+        <!-- Room code -->
+        @if (Interview.Room is not null)
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIcon Icon="@Icons.Material.Outlined.MeetingRoom"
+                         Size="Size.Small" Color="Color.Secondary" />
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Room: <strong>@Interview.Room.RoomCode</strong>
+                </MudText>
+                <MudChip T="string"
+                         Size="Size.Small"
+                         Color="@(Interview.Room.IsLocked ? Color.Error : Color.Success)">
+                    @(Interview.Room.IsLocked ? "Locked" : "Open")
+                </MudChip>
+            </MudStack>
+        }
+
+        <!-- Countdown badge -->
+        <MudText Typo="Typo.caption" Color="Color.Info">
+            @GetCountdown()
+        </MudText>
+
+        <!-- Action button -->
+        <MudStack Row="true" Justify="Justify.FlexEnd" Class="mt-2">
+            @if (Interview.Room is not null && !Interview.Room.IsLocked)
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.VideoCall"
+                           OnClick="@(() => OnJoin.InvokeAsync(Interview.Room.RoomCode))">
+                    Join Room
+                </MudButton>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
+                           Size="Size.Small"
+                           Disabled="true">
+                    Room Locked
+                </MudButton>
+            }
+        </MudStack>
+
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public Interview Interview { get; set; } = null!;
+    [Parameter, EditorRequired] public string CurrentUserId { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> OnJoin { get; set; }
+
+    private string GetParticipantLabel()
+    {
+        bool isInterviewer = Interview.InterviewerId == CurrentUserId;
+        return isInterviewer
+            ? $"Candidate: {Interview.Candidate?.FullName ?? "—"}"
+            : $"Interviewer: {Interview.Interviewer?.FullName ?? "—"}";
+    }
+
+    private string GetCountdown()
+    {
+        var diff = Interview.ScheduledAt - DateTime.UtcNow;
+        if (diff < TimeSpan.Zero)
+            return "Started";
+        if (diff.TotalMinutes < 60)
+            return $"Starts in {(int)diff.TotalMinutes}m";
+        if (diff.TotalHours < 24)
+            return $"Starts in {(int)diff.TotalHours}h {diff.Minutes}m";
+        return $"Starts in {(int)diff.TotalDays}d";
+    }
+}

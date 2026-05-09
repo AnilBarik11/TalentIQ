@@ -1,0 +1,310 @@
+﻿@page "/"
+
+<PageTitle>TalentIQ — The Future of Technical Evaluation</PageTitle>
+
+<style>               
+    :root {
+        --brand-primary: #6C63FF;
+        --brand-glow: rgba(108, 99, 255, 0.4);
+        --glass-bg: rgba(255, 255, 255, 0.03);
+        --border-glass: rgba(255, 255, 255, 0.08);
+    }
+
+    /* 1. Deep Space Background */
+    .landing-wrapper {
+        background-color: #0a0a18;
+        background-image: radial-gradient(circle at 10% 20%, rgba(108, 99, 255, 0.1) 0%, transparent 40%), radial-gradient(circle at 90% 80%, rgba(59, 168, 224, 0.1) 0%, transparent 40%);
+        color: white;
+        overflow-x: hidden;
+    }
+
+    /* 2. Hero Refinement */
+    .hero-gradient-text {
+        font-weight: 900 !important;
+        letter-spacing: -0.05em !important;
+        background: linear-gradient(135deg, #fff 30%, #a89fff 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        font-size: clamp(2.5rem, 8vw, 4.5rem) !important;
+        line-height: 1.05 !important;
+    }
+
+    .hero-subtext {
+        color: rgba(255,255,255,0.6);
+        max-width: 700px;
+        margin: 0 auto;
+        font-size: 1.2rem;
+    }
+
+    /* 3. Glass Feature Cards */
+    .glass-card {
+        background: var(--glass-bg) !important;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid var(--border-glass) !important;
+        transition: all 0.4s ease !important;
+        height: 100%;
+    }
+
+        .glass-card:hover {
+            border-color: var(--brand-primary) !important;
+            background: rgba(108, 99, 255, 0.05) !important;
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4) !important;
+        }
+
+    .icon-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: rgba(108, 99, 255, 0.15);
+        color: #a89fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 24px;
+        font-size: 1.5rem;
+    }
+
+    /* 4. Interactive Elements */
+    .btn-glow {
+        background: var(--brand-primary) !important;
+        box-shadow: 0 0 20px var(--brand-glow) !important;
+        transition: 0.3s !important;
+    }
+
+        .btn-glow:hover {
+            box-shadow: 0 0 35px var(--brand-glow) !important;
+            transform: scale(1.05);
+        }
+
+    /* 5. Benefits Section Styling */
+    .benefit-badge {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--brand-primary);
+        letter-spacing: 2px;
+    }
+
+    .ppt-frame {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 4 / 3; /* Classic PPT Slide Ratio */
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.1);
+        background: #121221;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+
+    .ppt-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.9;
+    }
+
+    /* Decorative bottom bar like a branded slide */
+    .ppt-accent {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 6px;
+        background: linear-gradient(90deg, #6C63FF, #48CAE4);
+    }
+
+    /* Handle mobile - scroll horizontally instead of breaking the layout */
+    @@media (max-width: 600px) {
+        .ppt-frame { aspect-ratio: 1 / 1; }
+        MudText { font-size: 1.5rem !important; }
+    }
+    /* THE BIG FEATURE TEXT STYLE */
+    .feature-headline {
+        font-weight: 900 !important;
+        font-size: 5rem !important; /* Extremely Big Font */
+        letter-spacing: -4px !important;
+        line-height: 0.8;
+        margin-bottom: 20px;
+        background: linear-gradient(180deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.02) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        text-transform: uppercase;
+    }
+</style>
+
+<div class="landing-wrapper">
+    
+    @* HERO SECTION *@
+    <MudContainer MaxWidth="MaxWidth.Large" Class="pt-16 pb-12 text-center">
+        <div class="d-flex justify-center mb-8">
+            <div style="background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.3); padding: 4px 16px; border-radius: 50px;">
+                <MudText Typo="Typo.caption" Style="color:#a89fff; font-weight:700;">🚀 REINVENTING TECHNICAL EVALUATION</MudText>
+            </div>
+        </div>
+
+        <MudText Typo="Typo.h1" Class="hero-gradient-text mb-6">
+            Hire better engineers <br /> with <span style="color:var(--brand-primary)">TalentIQ</span>
+        </MudText>
+
+        <MudText Typo="Typo.body1" Class="hero-subtext mb-10">
+            Ditch the whiteboard. Use a collaborative, real-time workspace designed to
+            simulate real-world development environments.
+        </MudText>
+    </MudContainer>
+
+    @* BENEFITS SECTION - Why TalentIQ? *@
+    <MudContainer MaxWidth="MaxWidth.Large" Class="py-16">
+        <MudGrid Spacing="10" AlignItems="AlignItems.Center">
+            <MudItem xs="12" md="6">
+                <MudText Class="benefit-badge mb-4">The Benefit</MudText>
+                <MudText Typo="Typo.h3" Style="font-weight:800;" Class="mb-6">Real environment. <br />Real results.</MudText>
+                <MudText Typo="Typo.body1" Style="color:rgba(255,255,255,0.6); font-size:1.1rem; line-height:1.8;">
+                    Technical interviews shouldn't be a memory test. TalentIQ provides a full IDE experience where candidates can actually build, run, and debug code—giving you an authentic look at their problem-solving skills.
+                </MudText>
+                <MudContainer MaxWidth="MaxWidth.Large"  style="display: flex; flex-direction: column;" Class="py-12">
+                    @* The 'nowrap' ensures it never turns into two lines *@
+                    <div style="display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 40px; flex-wrap: nowrap; min-width: 600px; overflow-x: auto;">
+        
+                        @* --- LEFT SIDE: The Photo (PPT Image) --- *@
+                        <div style="flex: 1; min-width: 45%; max-width: 50%;">
+                            <div class="ppt-frame">
+                                <img src="https://images.unsplash.com/photo-1587620962725-abab7fe55159?auto=format&fit=crop&q=80&w=1000"
+                                     alt="Benefit Illustration" />
+                                <div class="ppt-accent"></div>
+                            </div>
+                        </div>
+
+                        @* --- RIGHT SIDE: The Description --- *@
+                        <div class="ppt-col-text">
+                            @* BIG FEATURE TEXT INSTEAD OF LOGO *@
+                            <MudText Typo="Typo.h2" Class="feature-headline">CODE</MudText>
+            
+                            <MudText Typo="Typo.h4" Style="font-weight: 800; color: #fff;" Class="mb-4">
+                                Real-time Collaborative <br /> Intelligence
+                            </MudText>
+                            <MudList T="string" Dense="true" Class="pa-0">
+                                <MudListItem Icon="@Icons.Material.Rounded.AutoAwesome" IconColor="Color.Primary">
+                                    <MudText Style="font-size: 1.1rem; color: rgba(255,255,255,0.7);">Reduce "Interview Stress" with familiar IDE tools.</MudText>
+                                </MudListItem>
+                            </MudList>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 40px; flex-wrap: nowrap; min-width: 600px; overflow-x: unset;">
+                         <div class="ppt-col-text">
+                            <MudText Typo="Typo.h2" Class="feature-headline">VIDEO</MudText>
+            
+                            <MudText Typo="Typo.h4" Style="font-weight: 800; color: #fff;" Class="mb-4">
+                                Crystal Clear <br /> Communication
+                            </MudText>
+                            <MudList T="string" Dense="true" Class="pa-0">
+                                <MudListItem Icon="@Icons.Material.Rounded.Videocam" IconColor="Color.Primary">
+                                    <MudText Style="font-size: 1.1rem; color: rgba(255,255,255,0.7);">Integrated HD calling with zero latency.</MudText>
+                                </MudListItem>
+                            </MudList>
+                        </div>
+                        @* --- LEFT SIDE: The Photo (PPT Image) --- *@
+                        <div style="flex: 1; min-width: 45%; max-width: 50%;">
+                            <div class="ppt-frame">
+                                <img src="https://images.unsplash.com/photo-1616587226960-4a03badbe8bf?auto=format&fit=crop&q=80&w=1000"
+                                     alt="Benefit Illustration" />
+                                <div class="ppt-accent"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 40px; flex-wrap: nowrap; min-width: 600px; overflow-x: auto;">
+        
+                        @* --- LEFT SIDE: The Photo (PPT Image) --- *@
+                        <div style="flex: 1; min-width: 45%; max-width: 50%;">
+                            <div class="ppt-frame">
+                                <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=1000"
+                                     alt="Benefit Illustration" />
+                                <div class="ppt-accent"></div>
+                            </div>
+                        </div>
+
+                        @* --- RIGHT SIDE: The Description --- *@
+                        <div class="ppt-col-text">
+                            @* BIG FEATURE TEXT INSTEAD OF LOGO *@
+                            <MudText Typo="Typo.h2" Class="feature-headline">DATA</MudText>
+            
+                            <MudText Typo="Typo.h4" Style="font-weight: 800; color: #fff;" Class="mb-4">
+                                Real-time Collaborative <br /> Intelligence
+                            </MudText>
+                            <MudList T="string" Dense="true" Class="pa-0">
+                                <MudListItem Icon="@Icons.Material.Rounded.BarChart" IconColor="Color.Primary">
+                                    <MudText Style="font-size: 1.1rem; color: rgba(255,255,255,0.7);">Automatic skill-gap analysis based on code performance.</MudText>
+                                </MudListItem>
+                            </MudList>
+                        </div>
+                    </div>
+                </MudContainer>
+            </MudItem>
+        </MudGrid>
+    </MudContainer>
+
+    @* FEATURES GRID *@
+    <MudContainer MaxWidth="MaxWidth.Large" Class="py-16">
+        <div class="text-center mb-16">
+            <MudText Typo="Typo.h4" Style="font-weight:800;" Class="mb-4">Powering the world's best tech teams</MudText>
+            <MudText Style="color:rgba(255,255,255,0.5)">Feature-rich, developer-focused, enterprise-ready.</MudText>
+        </div>
+
+        <MudGrid Spacing="6">
+            @foreach (var feature in _features)
+            {
+                <MudItem xs="12" sm="6" md="4">
+                    <MudPaper Elevation="0" Class="pa-8 rounded-xl glass-card">
+                        <div class="icon-box">
+                            <MudIcon Icon="@feature.Icon" Size="Size.Medium" />
+                        </div>
+                        <MudText Typo="Typo.h6" Style="font-weight:700;" Class="mb-3">@feature.Title</MudText>
+                        <MudText Typo="Typo.body2" Style="color:rgba(255,255,255,0.5); line-height:1.7;">@feature.Description</MudText>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+    </MudContainer>
+
+    @* CTA SECTION *@
+    <MudContainer MaxWidth="MaxWidth.Medium" Class="py-16">
+        <MudPaper Class="pa-12 rounded-xl text-center" Style="background:linear-gradient(135deg, rgba(108, 99, 255, 0.2), rgba(59, 168, 224, 0.1)); border: 1px solid rgba(108, 99, 255, 0.3);">
+            <MudText Typo="Typo.h3" Style="font-weight:900;" Class="mb-6">Ready to scale your team?</MudText>
+            <MudText Style="color:rgba(255,255,255,0.7); font-size:1.2rem;" Class="mb-10">Join 500+ companies hiring with TalentIQ.</MudText>
+            <MudButton Variant="Variant.Filled" Class="btn-glow px-10 py-4 rounded-lg" Size="Size.Large" Href="/register">
+                Get Started Now
+            </MudButton>
+        </MudPaper>
+    </MudContainer>
+
+    @* FOOTER *@
+    <MudContainer MaxWidth="MaxWidth.Large" Class="py-12" Style="border-top: 1px solid var(--border-glass)">
+        <MudGrid>
+            <MudItem xs="12" md="6">
+                <MudText Typo="Typo.h6" Class="mb-4" Style="font-weight:800;">Talent<span style="color:var(--brand-primary)">IQ</span></MudText>
+                <MudText Typo="Typo.body2" Style="color:rgba(255,255,255,0.4)">Building the next generation of technical hiring tools.</MudText>
+            </MudItem>
+            <MudItem xs="12" md="6" Class="d-flex justify-md-end align-center">
+                <MudStack Row="true" Spacing="6">
+                    <MudLink Color="Color.Inherit" Style="color:rgba(255,255,255,0.4); font-size:0.8rem;">Privacy Policy</MudLink>
+                    <MudLink Color="Color.Inherit" Style="color:rgba(255,255,255,0.4); font-size:0.8rem;">Terms of Service</MudLink>
+                    <MudLink Color="Color.Inherit" Style="color:rgba(255,255,255,0.4); font-size:0.8rem;">Contact</MudLink>
+                </MudStack>
+            </MudItem>
+        </MudGrid>
+    </MudContainer>
+</div>
+
+@code {
+    private record Feature(string Icon, string Title, string Description);
+
+    private readonly Feature[] _features =
+    {
+        new(Icons.Material.Rounded.Code, "Cloud IDE", "Full Monaco-based editor with 20+ languages and IntelliSense."),
+        new(Icons.Material.Rounded.VideoCameraFront, "HD Video/Audio", "Crystal clear communication with built-in screen recording."),
+        new(Icons.Material.Rounded.Terminal, "Live Runtime", "Candidates run and debug code in secure, isolated containers."),
+        new(Icons.Material.Rounded.Insights, "AI Summaries", "Get instant insights into code efficiency and logic quality."),
+        new(Icons.Material.Rounded.Lock, "Enterprise Grade", "SSO, role-based access, and SOC2 compliant security.")
+    };
+}

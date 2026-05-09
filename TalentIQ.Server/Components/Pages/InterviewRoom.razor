@@ -1,0 +1,445 @@
+﻿@page "/room/{RoomCode}"
+@using TalentIQ.Server.Services
+@using TalentIQ.Server.Components.Shared
+@implements IAsyncDisposable
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@using Microsoft.AspNetCore.SignalR.Client
+@inject LiveKitService LiveKitSvc
+@inject RoomTokenService RoomTokenSvc
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>Interview Room — @RoomCode</PageTitle>
+
+<!-- Phase 7: FeedbackOverlay wired to Judge0 results -->
+<FeedbackOverlay IsVisible="showFeedback"
+                 IsSuccess="lastSubmissionPassed"
+                 Message="@feedbackMessage"
+                 Score="@lastScore"
+                 OnDismiss="@(() => showFeedback = false)" />
+
+<MudGrid Style="height: calc(100vh - 80px); margin:0;">
+
+    <!-- Video column -->
+    <MudItem xs="12" md="3" Style="display:flex; flex-direction:column; gap:8px; padding:8px;">
+
+        <!-- Local video -->
+        <MudPaper Elevation="2" Class="pa-2" Style="flex:0 0 auto;">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-1">
+                <MudText Typo="Typo.caption" Style="font-weight:600;">You</MudText>
+                <MudSpacer />
+                <MudChip T="string" Size="Size.Small"
+                         Color="@(isConnected ? Color.Success : Color.Warning)">
+                    @(isConnected ? "Live" : "Connecting…")
+                </MudChip>
+            </MudStack>
+            <video id="local-video" autoplay muted playsinline
+                   style="width:100%; border-radius:8px; background:#000; aspect-ratio:4/3;" />
+        </MudPaper>
+
+        <!-- Remote video -->
+        <MudPaper Elevation="2" Class="pa-2" Style="flex:1;">
+            <MudText Typo="Typo.caption" Style="font-weight:600;" Class="mb-1">
+                Participant
+            </MudText>
+            <video id="remote-video" autoplay playsinline
+                   style="width:100%; border-radius:8px; background:#111; aspect-ratio:4/3;" />
+        </MudPaper>
+
+        <!-- Controls -->
+        <MudPaper Elevation="1" Class="pa-2" Style="flex:0 0 auto;">
+            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                <MudIconButton Icon="@(micMuted ? Icons.Material.Filled.MicOff : Icons.Material.Filled.Mic)"
+                               Color="@(micMuted ? Color.Error : Color.Default)"
+                               Size="Size.Small"
+                               title="@(micMuted ? "Unmute" : "Mute")"
+                               OnClick="ToggleMic" />
+                <MudIconButton Icon="@(camOff ? Icons.Material.Filled.VideocamOff : Icons.Material.Filled.Videocam)"
+                               Color="@(camOff ? Color.Error : Color.Default)"
+                               Size="Size.Small"
+                               title="@(camOff ? "Show camera" : "Hide camera")"
+                               OnClick="ToggleCam" />
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Error"
+                           Size="Size.Small"
+                           OnClick="LeaveRoom">
+                    Leave
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    </MudItem>
+
+    <!-- Code editor column (Phase 4 Monaco) -->
+    <MudItem xs="12" md="6" Style="display:flex; flex-direction:column; padding:8px;">
+        <MudPaper Elevation="2" Style="flex:1; display:flex; flex-direction:column; overflow:hidden;">
+
+            <!-- Editor toolbar -->
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="pa-2"
+                      Style="border-bottom: 1px solid var(--mud-palette-divider); flex:0 0 auto;">
+                @* Replace the MudSelect with ValueChanged wired up *@
+                <MudSelect Value="selectedLanguage"
+                           ValueChanged="@((string lang) => OnLanguageChanged(lang))"
+                           Label="Language"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Style="width:150px;">
+                    @foreach (var lang in CodeExecutionService.SupportedLanguages)
+                    {
+                        <MudSelectItem Value="@lang">@lang</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSpacer />
+                @if (lastResult is not null)
+                {
+                    <MudChip T="string" Size="Size.Small"
+                             Color="@(lastResult.IsSuccess ? Color.Success : Color.Error)">
+
+                        @lastResult.StatusLabel · @lastResult.ExecutionTimeMs ms
+                    </MudChip>
+                }
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.PlayArrow"
+                           OnClick="RunCode"
+                           Disabled="isRunning">
+                    Run
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Success"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Send"
+                           OnClick="SubmitCode"
+                           Disabled="isRunning">
+                    Submit
+                </MudButton>
+            </MudStack>
+
+            <!-- Monaco container -->
+            <div id="monaco-container"
+                 style="flex:1; min-height:0; width:100%;"></div>
+
+            @if (lastResult is not null)
+            {
+                <MudChip T="string" Size="Size.Small"
+                         Color="@(lastResult.IsSuccess ? Color.Success : Color.Error)">
+                    @lastResult.StatusLabel · @lastResult.ExecutionTimeMs ms
+                </MudChip>
+            }
+        </MudPaper>
+    </MudItem>
+
+    <!-- Chat column -->
+    <MudItem xs="12" md="3" Style="display:flex; flex-direction:column; padding:8px;">
+        <MudPaper Elevation="2" Class="pa-3"
+                  Style="flex:1; display:flex; flex-direction:column; overflow:hidden;">
+
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Chat</MudText>
+
+            <!-- Messages -->
+            <div @ref="chatScrollRef"
+                 style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
+                @foreach (var msg in chatMessages)
+                {
+                    <div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @msg.Sender · @msg.Timestamp
+                        </MudText>
+                        <MudText Typo="Typo.body2">@msg.Message</MudText>
+                    </div>
+                }
+            </div>
+
+            <!-- Input -->
+            <MudStack Row="true" Spacing="1" Class="mt-2">
+                <MudTextField @bind-Value="chatInput"
+                              Placeholder="Message…"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              FullWidth="true"
+                              OnKeyDown="OnChatKeyDown" />
+                <MudIconButton Icon="@Icons.Material.Filled.Send"
+                               Color="Color.Primary"
+                               OnClick="SendChatMessage" />
+            </MudStack>
+        </MudPaper>
+    </MudItem>
+
+</MudGrid>
+
+@code {
+    [Parameter] public string RoomCode { get; set; } = string.Empty;
+
+    // ── Auth / room guard ──────────────────────────────
+    private string currentUserId = string.Empty;
+    private string currentUserName = string.Empty;
+
+    // ── LiveKit / SignalR ──────────────────────────────
+    private HubConnection? _chatHub;
+    private IJSObjectReference? _livekitModule;
+    private IJSObjectReference? _monacoModule;
+    private ElementReference chatScrollRef;
+
+    private bool isConnected, micMuted, camOff;
+    private string chatInput = string.Empty;
+
+    private record ChatMessage(string Sender, string Message, string Timestamp);
+    private List<ChatMessage> chatMessages = new();
+
+    // ── Code execution ─────────────────────────────────
+    [Inject] private CodeExecutionService CodeSvc { get; set; } = null!;
+    [Inject] private InterviewService InterviewSvc { get; set; } = null!;
+
+    private string selectedLanguage = "csharp";
+    private bool isRunning;
+    private ExecutionResult? lastResult;
+    private Guid? interviewId;
+
+    // ── Phase 7 feedback overlay ───────────────────────
+    private bool showFeedback;
+    private bool lastSubmissionPassed;
+    private string feedbackMessage = string.Empty;
+    private int lastScore;
+
+    // ── Guard: runs before render ──────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        currentUserId = auth.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        currentUserName = auth.User.Identity?.Name ?? currentUserId;
+
+        // ── Fallback to localStorage if auth state is empty ──
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            currentUserId = await JS.InvokeAsync<string>(
+                "localStorage.getItem", "userId") ?? string.Empty;
+        }
+
+        if (string.IsNullOrEmpty(currentUserName) || currentUserName == currentUserId)
+        {
+            currentUserName = await JS.InvokeAsync<string>(
+                "localStorage.getItem", "userName") ?? string.Empty;
+        }
+
+        // ── If still no userId — go to login ──
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        // ── Skip room auth check for now ──────────────
+        // Room access is handled by middleware
+        var room = await RoomTokenSvc.GetRoomAsync(RoomCode);
+        interviewId = room?.InterviewId;
+    }
+
+    // ── After render: start LiveKit + Monaco + SignalR ─
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        // LiveKit video
+        var roomName = LiveKitSvc.GetRoomName(RoomCode);
+        var token    = LiveKitSvc.GenerateToken(roomName, currentUserId, currentUserName, false);
+        var host = "wss://talentiq-tfpwfp1u.livekit.cloud"; // move to config/appsettings
+
+        _livekitModule = await JS.InvokeAsync<IJSObjectReference>("import", $"/js/livekit.js?v={DateTime.Now.Ticks}");
+        await _livekitModule.InvokeVoidAsync("connectToRoom", host, token, "local-video", "remote-video");
+
+        // Monaco editor (Phase 4)
+        _monacoModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/monaco.js");
+        await _monacoModule.InvokeVoidAsync("initMonaco", "monaco-container", selectedLanguage, (string?)null);
+
+        // SignalR chat hub
+        _chatHub = new HubConnectionBuilder()
+         .WithUrl(Nav.ToAbsoluteUri("/chathub"), options =>
+         {
+             options.UseDefaultCredentials = true;
+             options.Credentials = System.Net.CredentialCache.DefaultCredentials;
+         })
+         .WithAutomaticReconnect()
+         .Build();
+
+        // CORRECT — use JsonElement instead of dynamic
+        _chatHub.On<System.Text.Json.JsonElement>("ReceiveMessage", msg =>
+        {
+            chatMessages.Add(new ChatMessage(
+                msg.GetProperty("sender").GetString() ?? "Unknown",
+                msg.GetProperty("message").GetString() ?? "",
+                msg.GetProperty("timestamp").GetString() ?? ""));
+            InvokeAsync(StateHasChanged);
+        });
+
+        _chatHub.On<System.Text.Json.JsonElement>("UserJoined", msg =>
+        {
+            var count = msg.TryGetProperty("userCount", out var c)
+                ? c.GetInt32() : 0;
+            var time = msg.TryGetProperty("timestamp", out var t)
+                ? t.GetString() ?? "" : "";
+
+            chatMessages.Add(new ChatMessage(
+                "System",
+                $"A participant joined. ({count} in room)",
+                time));
+            InvokeAsync(StateHasChanged);
+        });
+
+        _chatHub.On<System.Text.Json.JsonElement>("UserLeft", msg =>
+        {
+            var time = msg.TryGetProperty("timestamp", out var t)
+                ? t.GetString() ?? "" : "";
+
+            chatMessages.Add(new ChatMessage(
+                "System", "A participant left.", time));
+            InvokeAsync(StateHasChanged);
+        });
+
+        await _chatHub.StartAsync();
+        await _chatHub.InvokeAsync("JoinRoom", RoomCode);
+        isConnected = true;
+        StateHasChanged();
+    }
+
+    // ── Video controls ─────────────────────────────────
+    private async Task ToggleMic()
+    {
+        micMuted = !micMuted;
+        if (_livekitModule is not null)
+            await _livekitModule.InvokeVoidAsync("toggleMic", micMuted);
+    }
+
+    private async Task ToggleCam()
+    {
+        camOff = !camOff;
+        if (_livekitModule is not null)
+            await _livekitModule.InvokeVoidAsync("toggleCamera", camOff);
+    }
+
+    // ── Chat ───────────────────────────────────────────
+    private async Task SendChatMessage()
+    {
+        if (string.IsNullOrWhiteSpace(chatInput) || _chatHub is null) return;
+        await _chatHub.InvokeAsync("SendMessage", RoomCode, chatInput);
+        chatInput = string.Empty;
+    }
+
+    private async Task OnChatKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SendChatMessage();
+    }
+
+    // ── Code execution (Phase 4 + Phase 7 feedback) ───
+    private async Task OnLanguageChanged(string lang)
+    {
+        selectedLanguage = lang;
+        if (_monacoModule is not null)
+        {
+            // Pass the language — don't reset code
+            await _monacoModule.InvokeVoidAsync("setLanguage", lang);
+        }
+    }
+
+    private async Task RunCode()
+    {
+        if (_monacoModule is null) return;
+        var code = await _monacoModule.InvokeAsync<string>("getCode");
+        if (string.IsNullOrWhiteSpace(code)) return;
+
+        isRunning  = true;
+        lastResult = null;
+        StateHasChanged();
+
+        lastResult = await CodeSvc.ExecuteAsync(code, selectedLanguage);
+        isRunning  = false;
+        StateHasChanged();
+    }
+
+    private async Task SubmitCode()
+    {
+        if (_monacoModule is null || interviewId is null) return;
+        var code = await _monacoModule.InvokeAsync<string>("getCode");
+        if (string.IsNullOrWhiteSpace(code)) return;
+
+        isRunning = true;
+        lastResult = null;
+        StateHasChanged();
+
+        lastResult = await CodeSvc.ExecuteAndSaveAsync(
+            interviewId.Value, code, selectedLanguage);
+
+        isRunning = false;
+
+        // ── Use null-safe access ───────────────────────
+        lastSubmissionPassed = lastResult?.IsSuccess ?? false;
+        feedbackMessage = lastResult?.IsSuccess == true
+            ? $"All tests passed in {lastResult.ExecutionTimeMs}ms!"
+            : lastResult?.ErrorMessage ?? "Check your output and try again.";
+        lastScore = lastResult?.IsSuccess == true ? 100 : 0;
+        showFeedback = true;
+
+        StateHasChanged();
+    }
+
+    // ── Leave room ─────────────────────────────────────
+    private async Task LeaveRoom()
+    {
+        if (_livekitModule is not null)
+            await _livekitModule.InvokeVoidAsync("disconnectFromRoom");
+        Nav.NavigateTo("/dashboard");
+    }
+
+    // ── Cleanup ────────────────────────────────────────
+   public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                if (_chatHub is not null)
+                {
+                    try
+                    {
+                        if (_chatHub.State == HubConnectionState.Connected)
+                            await _chatHub.InvokeAsync("LeaveRoom", RoomCode);
+                    }
+                    catch { /* ignore — circuit may be disconnecting */ }
+
+                    await _chatHub.DisposeAsync();
+                }
+            }
+            catch { /* ignore */ }
+
+            try
+            {
+                if (_livekitModule is not null)
+                {
+                    try
+                    {
+                        await _livekitModule.InvokeVoidAsync("disconnectFromRoom");
+                    }
+                    catch { /* ignore — JS interop unavailable during disconnect */ }
+
+                    await _livekitModule.DisposeAsync();
+                }
+            }
+            catch { /* ignore */ }
+
+            try
+            {
+                if (_monacoModule is not null)
+                {
+                    try
+                    {
+                        await _monacoModule.InvokeVoidAsync("disposeEditor");
+                    }
+                    catch { /* ignore */ }
+
+                    await _monacoModule.DisposeAsync();
+                }
+            }
+            catch { /* ignore */ }
+        }
+    }
+}

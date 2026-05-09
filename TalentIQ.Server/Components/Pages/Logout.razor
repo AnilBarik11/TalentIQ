@@ -1,0 +1,30 @@
+﻿@page "/logout"
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+<PageTitle>Signing out… — TalentIQ</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-16 text-center">
+    <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+    <MudText Class="mt-4" Color="Color.Secondary">Signing you out…</MudText>
+</MudContainer>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        // Clear the JWT token from localStorage if you're storing it client-side
+        await JS.InvokeVoidAsync("eval",
+            "localStorage.removeItem('talentiq_token'); sessionStorage.clear();");
+        await Http.PostAsync("/api/account/logout", null);
+        await JS.InvokeVoidAsync("localStorage.removeItem", "userRole");
+        await JS.InvokeVoidAsync("localStorage.removeItem", "userName");
+        // For server-side Identity cookie sign-out, POST to /Account/Logout
+        // or redirect to the built-in Identity endpoint
+        Nav.NavigateTo("/login", forceLoad: true);
+    }
+    
+}

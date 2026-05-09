@@ -1,0 +1,186 @@
+/* ── Base Reset ── */
+html, body {
+    margin: 0;
+    padding: 0;
+    background: #f4f5fb;
+    font-family: 'DM Sans', sans-serif;
+    color: #1e293b; /* Slate 800 for better readability */
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ── Dashboard (Refined Glassmorphism) ── */
+.dashboard-wrapper {
+    background: radial-gradient(at top left, #f8fafc, #eff6ff); /* Added a hint of blue */
+    min-height: 100vh;
+    padding-bottom: 50px;
+}
+
+.stat-card {
+    background: rgba(255, 255, 255, 0.6) !important;
+    backdrop-filter: blur(12px) saturate(180%); /* Increased blur for premium feel */
+    border: 1px solid rgba(255, 255, 255, 0.7) !important;
+    border-radius: 24px !important;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Bouncy transition */
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+    .stat-card:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 20px 25px -5px rgba(99, 102, 241, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05) !important;
+        background: #ffffff !important;
+        border-color: rgba(99, 102, 241, 0.2) !important; /* Subtle glow on hover */
+    }
+
+.section-title {
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    color: #0f172a;
+}
+
+/* ── Badges (Modern Flat Design) ── */
+.role-badge-interviewer {
+    background: #6366f1;
+    color: #ffffff;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+}
+
+.role-badge-candidate {
+    background: #ec4899;
+    color: #ffffff;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    box-shadow: 0 4px 12px rgba(236, 72, 153, 0.2);
+}
+
+.mobile-fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 100;
+    filter: drop-shadow(0 10px 15px rgba(99, 102, 241, 0.3));
+}
+
+/* ── Hero Section (Deep Space) ── */
+.hero-section {
+    background: linear-gradient(135deg, #020617 0%, #0f172a 50%, #020617 100%);
+    color: #fff;
+    padding: 100px 0 80px;
+    position: relative;
+    overflow: hidden;
+}
+
+    .hero-section::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.15) 0%, transparent 50%), radial-gradient(circle at 90% 80%, rgba(236, 72, 153, 0.10) 0%, transparent 50%);
+        pointer-events: none;
+    }
+
+/* ── Features & Interview Cards (Soft Elevation) ── */
+.feature-card:hover, .interview-card:hover {
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08) !important;
+    transform: translateY(-4px);
+    border-color: rgba(99, 102, 241, 0.3) !important;
+}
+
+/* ── Navigation (Sidebar Glass) ── */
+.tiq-nav .mud-nav-link {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 10px 16px !important;
+    border-radius: 12px !important;
+    margin: 4px 8px !important;
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    color: rgba(255, 255, 255, 0.6) !important;
+    transition: all 0.2s ease !important;
+}
+
+    .tiq-nav .mud-nav-link:hover {
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #ffffff !important;
+        transform: translateX(4px);
+    }
+
+    .tiq-nav .mud-nav-link.active {
+        background: linear-gradient(90deg, rgba(99, 102, 241, 0.2) 0%, transparent 100%) !important;
+        color: #a5b4fc !important;
+        border-left: 3px solid #6366f1;
+    }
+
+/* ── Tables (Clean Containers) ── */
+.mud-table-container {
+    background: #ffffff;
+    border-radius: 24px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+}
+
+.mud-table-head {
+    background: #f8fafc;
+    border-bottom: 2px solid #f1f5f9;
+}
+
+/* ── Editor ── */
+.monaco-wrapper {
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    overflow: hidden;
+}
+
+/* ── Empty States ── */
+.empty-state-container {
+    background: rgba(255,255,255,0.4);
+    border: 2px dashed #cbd5e1;
+    border-radius: 24px;
+    padding: 40px;
+    transition: all 0.3s;
+}
+
+    .empty-state-container:hover {
+        border-color: #6366f1;
+        background: #ffffff;
+    }
+
+/* ── Feedback Overlays ── */
+.feedback-overlay {
+    backdrop-filter: blur(8px);
+    background: rgba(15, 23, 42, 0.6);
+}
+
+.feedback-card {
+    border-radius: 24px;
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Refined Scrollbar ── */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 20px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+
+    ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+@font-face {
+    font-family: 'codicon';
+    src: url('https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/base/browser/ui/codicons/codicon/codicon.ttf') format('truetype');
+}

@@ -1,0 +1,177 @@
+﻿@page "/interviews"
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+@using TalentIQ.Server.Components.Shared
+@inject InterviewService InterviewSvc
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Interviews — TalentIQ</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-6">
+        <MudText Typo="Typo.h5" Style="font-weight:700;">All Interviews</MudText>
+        <MudSpacer />
+        <MudTextField @bind-Value="searchQuery"
+                      Placeholder="Search by title or name…"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      Style="width:280px;"
+                      Immediate="true" />
+        <MudSelect @bind-Value="statusFilter"
+                   Label="Status"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   Style="width:160px;">
+            <MudSelectItem Value="@("All")">All</MudSelectItem>
+            <MudSelectItem Value="@("Scheduled")">Scheduled</MudSelectItem>
+            <MudSelectItem Value="@("InProgress")">In Progress</MudSelectItem>
+            <MudSelectItem Value="@("Completed")">Completed</MudSelectItem>
+            <MudSelectItem Value="@("Cancelled")">Cancelled</MudSelectItem>
+        </MudSelect>
+    </MudStack>
+
+    @if (isLoading)
+    {
+        <LoadingSpinner Message="Loading interviews…" />
+    }
+    else if (!FilteredInterviews.Any())
+    {
+        <MudPaper Elevation="1" Class="pa-10 text-center rounded-lg">
+            <MudIcon Icon="@Icons.Material.Outlined.SearchOff"
+                     Size="Size.Large" Color="Color.Secondary" Class="mb-3" />
+            <MudText Color="Color.Secondary">No interviews match your filters.</MudText>
+        </MudPaper>
+    }
+    else
+    {
+        <MudPaper Elevation="2" Class="rounded-lg" Style="overflow:hidden;">
+            <MudTable T="Interview"
+                  Items="FilteredInterviews"
+                  Hover="true"
+                  Dense="false"
+                  Elevation="0"
+                  RowClass="cursor-pointer"
+                  OnRowClick="@(args => OpenInterview(args.Item))">
+                <HeaderContent>
+                    <MudTh><MudTableSortLabel SortBy="new Func<Interview,object>(x=>x.Title)">Title</MudTableSortLabel></MudTh>
+                    <MudTh>Role</MudTh>
+                    <MudTh>With</MudTh>
+                    <MudTh><MudTableSortLabel SortBy="new Func<Interview,object>(x=>x.ScheduledAt)">Scheduled</MudTableSortLabel></MudTh>
+                    <MudTh>Status</MudTh>
+                    <MudTh>Room</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>
+                        <MudText Typo="Typo.body2" Style="font-weight:600;">
+                            @context.Title
+                        </MudText>
+                        @if (!string.IsNullOrEmpty(context.Description))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @context.Description[..Math.Min(60, context.Description.Length)]…
+                            </MudText>
+                        }
+                    </MudTd>
+                    <MudTd>
+                        <MudChip T="string" Size="Size.Small"
+                                 Color="@(context.InterviewerId == currentUserId ? Color.Primary : Color.Default)">
+                            @(context.InterviewerId == currentUserId ? "Interviewer" : "Candidate")
+                        </MudChip>
+                    </MudTd>
+                    <MudTd>
+                        <MudText Typo="Typo.body2">
+                            @(context.InterviewerId == currentUserId
+                                ? context.Candidate?.FullName ?? "—"
+                                : context.Interviewer?.FullName ?? "—")
+                        </MudText>
+                    </MudTd>
+                    <MudTd>
+                        <MudText Typo="Typo.body2">
+                            @context.ScheduledAt.ToString("MMM d, yyyy")
+                        </MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @context.ScheduledAt.ToString("HH:mm UTC")
+                        </MudText>
+                    </MudTd>
+                    <MudTd>
+                        <StatusBadge Status="context.Status" />
+                    </MudTd>
+                    <MudTd>
+                        @if (context.Room is not null)
+                        {
+                            <MudText Typo="Typo.caption" Style="font-family:monospace; font-weight:600;">
+                                @context.Room.RoomCode
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">—</MudText>
+                        }
+                    </MudTd>
+                    <MudTd>
+                        <MudStack Row="true" Spacing="1">
+                            @if (context.Room is not null && !context.Room.IsLocked &&
+                                 (context.Status == InterviewStatus.Scheduled ||
+                                  context.Status == InterviewStatus.InProgress))
+                            {
+                               <MudIconButton Icon="@Icons.Material.Filled.VideoCall"
+                                    Color="Color.Primary"
+                                    Size="Size.Small"
+                                    title="Join room"
+                                    OnClick="@(() => Nav.NavigateTo($"/room/{context.Room.RoomCode}"))" />
+                               <MudIconButton Icon="@Icons.Material.Filled.Code"
+                                    Color="Color.Secondary"
+                                    Size="Size.Small"
+                                    title="Open editor"
+                                    OnClick="@(() => Nav.NavigateTo($"/editor/{context.Id}"))" />
+                            }
+                        </MudStack>
+                    </MudTd>
+                </RowTemplate>
+                <PagerContent>
+                    <MudTablePager />
+                </PagerContent>
+            </MudTable>
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private string currentUserId = string.Empty;
+    private List<Interview> allInterviews = new();
+    private bool isLoading = true;
+
+    private string searchQuery  = string.Empty;
+    private string statusFilter = "All";
+
+    private IEnumerable<Interview> FilteredInterviews =>
+        allInterviews
+            .Where(i =>
+                (statusFilter == "All" || i.Status.ToString() == statusFilter) &&
+                (string.IsNullOrWhiteSpace(searchQuery) ||
+                 i.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                 i.Interviewer.FullName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                 i.Candidate.FullName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        currentUserId = auth.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+
+        allInterviews = await InterviewSvc.GetForUserAsync(currentUserId);
+        isLoading = false;
+    }
+
+    private void OpenInterview(Interview? i)
+    {
+        if (i is null) return;
+        if (i.Room is not null && !i.Room.IsLocked)
+            Nav.NavigateTo($"/room/{i.Room.RoomCode}");
+    }
+}

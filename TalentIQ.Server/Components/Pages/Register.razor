@@ -1,0 +1,350 @@
+﻿@page "/register"
+@rendermode InteractiveServer
+@using TalentIQ.Server.Models
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager Nav
+@using MudBlazor
+@using Microsoft.AspNetCore.Components.Authorization
+
+<PageTitle>Register — TalentIQ</PageTitle>
+
+<div class="page-root">
+    <div class="login-card">
+        
+        <div class="login-header text-center">
+            <MudText Typo="Typo.h5" Class="title-text">Create Account</MudText>
+            <MudText Typo="Typo.body2" Class="subtitle-text">Join TalentIQ to start your journey.</MudText>
+        </div>
+
+        <div class="form-body">
+            <p style="color:lime; font-size:12px; margin-bottom:10px;">
+                Interactive: @isInteractive | Renders: @renderCount
+            </p>
+            @* FULL NAME *@
+            <div class="input-group">
+                <label class="custom-label">Full Name</label>
+                <div class="single-box-wrapper">
+                    <MudTextField @bind-Value="fullName" 
+                                  Placeholder="Full Name" 
+                                  Variant="Variant.Text" 
+                                  Underline="false" 
+                                  FullWidth="true"
+                                  Margin="Margin.None"
+                                  Class="input-reset" />
+                </div>
+            </div>
+
+            @* EMAIL *@
+            <div class="input-group">
+                <label class="custom-label">Email Address</label>
+                <div class="single-box-wrapper">
+                    <MudTextField @bind-Value="email" 
+                                  Placeholder="name@company.com" 
+                                  InputType="InputType.Email"
+                                  Variant="Variant.Text" 
+                                  Underline="false" 
+                                  FullWidth="true"
+                                  Margin="Margin.None"
+                                  Class="input-reset" />
+                </div>
+            </div>
+
+            @* PASSWORD *@
+            <div class="input-group">
+                <label class="custom-label">Password</label>
+                <div class="single-box-wrapper">
+                    <MudTextField @bind-Value="password" 
+                                  Placeholder="••••••••" 
+                                  InputType="InputType.Password" 
+                                  Variant="Variant.Text" 
+                                  Underline="false" 
+                                  FullWidth="true"
+                                  Margin="Margin.None"
+                                  Class="input-reset" />
+                </div>
+            </div>
+
+            @* ROLE SELECT *@
+            <div class="input-group">
+                <label class="custom-label">I am a...</label>
+                <div class="single-box-wrapper select-wrapper">
+                    <MudSelect @bind-Value="role"
+                               Variant="Variant.Text"
+                               Underline="false"
+                               FullWidth="true"
+                               Margin="Margin.None"
+                               Dense="true"
+                               PopoverClass="custom-popover" 
+                               Class="input-reset custom-select">
+                        <MudSelectItem Value="@("Candidate")">Candidate</MudSelectItem>
+                        <MudSelectItem Value="@("Interviewer")">Interviewer</MudSelectItem>
+                    </MudSelect>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="error-box">
+                    <MudText Typo="Typo.caption">@errorMessage</MudText>
+                </div>
+            }
+
+            <MudButton Variant="Variant.Filled" 
+                       Class="login-btn mt-4" 
+                       FullWidth="true" 
+                       OnClick="HandleRegister"
+                       Disabled="isLoading">
+                @if (isLoading)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                }
+                Register
+            </MudButton>
+
+            <div class="text-center mt-6">
+                <MudText Typo="Typo.body2" Style="color: #64748B;">
+                    Already have an account? 
+                    <MudLink Href="/login" Class="forgot-link" Style="font-weight: 700; color: #38B2AC !important;">Sign In</MudLink>
+                </MudText>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* 1. INPUT & SELECT RESET */
+    .input-reset {
+        margin-top: 0 !important;
+        width: 100% !important;
+    }
+
+    .input-reset .mud-input-control-input-container {
+        padding: 0 !important;
+    }
+
+    /* Style for both Inputs and Selects */
+    .input-reset input, 
+    .input-reset .mud-select-input {
+        height: 48px !important; 
+        width: 100% !important;
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+        color: #F8FAFC !important;
+        background: transparent !important;
+        font-size: 0.95rem !important;
+        display: flex;
+        align-items: center;
+    }
+
+    /* Specifically fix MudSelect internal padding */
+    .custom-select .mud-input-slot {
+        padding-top: 12px !important;
+    }
+
+    /* 2. THE WRAPPERS */
+    .single-box-wrapper {
+        background: #0F172A;
+        border: 1px solid #1E293B;
+        border-radius: 10px;
+        overflow: hidden;
+        transition: all 0.2s ease-in-out;
+        display: flex;
+        align-items: center;
+        height: 50px;
+        width: 100%;
+        margin-bottom: 20px;
+    }
+
+    .single-box-wrapper:focus-within {
+        border-color: #38B2AC;
+        background: #111827;
+        box-shadow: 0 0 0 1px #38B2AC;
+    }
+
+    /* 3. LAYOUT & TYPOGRAPHY */
+    .page-root {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #020617;
+        padding: 20px;
+    }
+
+    .login-card {
+        width: 100%;
+        max-width: 420px;
+        padding: 40px;
+        background: #0B0E14;
+        border: 1px solid #1E293B;
+        border-radius: 16px;
+        box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+    }
+
+    .title-text { color: #FFFFFF; font-weight: 800; letter-spacing: -0.5px; }
+    .subtitle-text { color: #64748B; margin-bottom: 24px; }
+    
+    .custom-label { 
+        color: #94A3B8; 
+        font-size: 0.75rem; 
+        margin-bottom: 6px; 
+        font-weight: 600; 
+        text-transform: uppercase; 
+        display: block;
+    }
+
+    .error-box {
+        color: #FB7185;
+        background: rgba(251, 113, 133, 0.1);
+        padding: 10px 14px;
+        border-radius: 8px;
+        border: 1px solid rgba(251, 113, 133, 0.2);
+        margin-bottom: 15px;
+    }
+
+    .login-btn {
+        background: #F8FAFC !important;
+        color: #020617 !important;
+        font-weight: 800 !important;
+        height: 50px !important;
+        text-transform: none !important;
+        border-radius: 10px !important;
+        font-size: 1rem !important;
+    }
+
+    .login-btn:hover { background: #E2E8F0 !important; }
+    
+    /* Dropdown list styling */
+    .mud-list { background: #0F172A !important; color: white !important; }
+    .mud-list-item:hover { background: #1E293B !important; }
+    .custom-select {
+        display: flex;
+        align-items: center;
+        height: 100%;
+    }
+
+    /* This targets the internal MudBlazor text container */
+    .custom-select .mud-input-slot {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+        padding-top: 0 !important; /* Removes default offset */
+        padding-bottom: 0 !important;
+        color: #F8FAFC !important;
+        display: flex !important;
+        align-items: center !important;
+        height: 48px !important;
+    }
+
+    /* 2. Style the Dropdown Arrow */
+    .custom-select .mud-input-adornment-end {
+        margin-right: 12px;
+        color: #94A3B8 !important;
+    }
+
+    /* 3. THE DROPDOWN LIST (The Popover) */
+    /* Use '::deep' if you are using a scoped CSS file, otherwise normal CSS works */
+    .custom-popover {
+        background-color: #0F172A !important; /* Matches your input boxes */
+        border: 1px solid #1E293B !important;
+        border-radius: 8px !important;
+        margin-top: 4px;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
+    }
+
+    .custom-popover .mud-list-item {
+        color: #94A3B8 !important;
+        transition: all 0.2s;
+    }
+
+    .custom-popover .mud-list-item:hover {
+        background-color: #1E293B !important;
+        color: #38B2AC !important; /* Teal highlight */
+    }
+
+    .custom-popover .mud-selected-item {
+        background-color: rgba(56, 178, 172, 0.1) !important;
+        color: #38B2AC !important;
+    }
+
+    /* Hide the default underline if it reappears */
+    .mud-input-underline:before, .mud-input-underline:after {
+        display: none !important;
+    }
+</style>
+
+@code {
+    private bool isInteractive = false;
+    private int renderCount = 0;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        renderCount++;
+        isInteractive = true;
+        StateHasChanged();
+    }
+    private string fullName     = string.Empty;
+    private string email        = string.Empty;
+    private string password     = string.Empty;
+    private string role         = "Candidate";
+    private string errorMessage = string.Empty;
+    private bool   isLoading    = false;
+
+    private async Task HandleRegister()
+    {
+    isLoading    = true;
+    errorMessage = string.Empty;
+
+    try
+    {
+        Console.WriteLine($">>> REGISTER START: fullName={fullName} email={email} password={password} role={role}");
+
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password) ||
+            string.IsNullOrWhiteSpace(fullName))
+        {
+            errorMessage = $"Empty fields — name:'{fullName}' email:'{email}' pass:'{password}'";
+            isLoading = false;
+            return;
+        }
+
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email    = email,
+            FullName = fullName,
+            Role     = role
+        };
+
+        Console.WriteLine(">>> CALLING UserManager.CreateAsync...");
+
+        var result = await UserManager.CreateAsync(user, password);
+
+        Console.WriteLine($">>> RESULT: Succeeded={result.Succeeded}");
+
+        if (result.Succeeded)
+        {
+            Console.WriteLine(">>> SUCCESS — navigating to /login");
+            errorMessage = "✅ Account created! Redirecting...";
+            await Task.Delay(1000);
+            Nav.NavigateTo("/login");
+        }
+        else
+        {
+            var errors = result.Errors.Select(e => $"[{e.Code}]: {e.Description}");
+            errorMessage = string.Join("\n", errors);
+            Console.WriteLine($">>> ERRORS: {errorMessage}");
+        }
+    }
+    catch (Exception ex)
+    {
+        errorMessage = $"EXCEPTION: {ex.Message}";
+        Console.WriteLine($">>> EXCEPTION: {ex}");
+    }
+    finally
+    {
+        isLoading = false;
+        StateHasChanged();
+    }
+    }   
+}

@@ -1,0 +1,741 @@
+﻿@page "/dashboard"
+@using TalentIQ.Server.Components.Shared
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using System.Security.Claims
+@using TalentIQ.Server.Models
+@using TalentIQ.Server.Models.Enums
+@using TalentIQ.Server.Services
+@inject UserManager<ApplicationUser> UserManager
+@inject InterviewService InterviewSvc
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+<style>
+/* 🌌 GLOBAL BACKGROUND (Dark Gradient Professional) */
+        .dashboard-wrapper {
+        background: linear-gradient(135deg, #0f172a, #1e293b);
+        min-height: 100vh;
+        padding-bottom: 80px;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        color: #e2e8f0;
+        }
+
+        /* 🧊 GLASS EFFECT CARDS */
+        .stat-card {
+        background: rgba(30, 41, 59, 0.7) !important;
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(148, 163, 184, 0.15) !important;
+        border-radius: 20px !important;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.3) !important;
+        transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+        transform: translateY(-6px);
+        box-shadow: 0 15px 40px rgba(99, 102, 241, 0.3) !important;
+        border-color: #6366f1 !important;
+        }
+
+        /* 🔷 TEXT COLORS */
+        .section-title {
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #f1f5f9;
+        }
+
+        .mud-text-secondary {
+        color: #94a3b8 !important;
+        }
+
+        /* 🟣 BADGES */
+        .role-badge-interviewer {
+        background: rgba(99, 102, 241, 0.2);
+        color: #a5b4fc;
+        }
+        .role-badge-candidate {
+        background: rgba(236, 72, 153, 0.2);
+        color: #f9a8d4;
+        }
+
+        /* 📊 TABLE DARK MODE */
+        .custom-table,
+        .mud-table {
+        background: rgba(15, 23, 42, 0.9) !important;
+        border-radius: 16px !important;
+        border: 1px solid rgba(148, 163, 184, 0.1) !important;
+        }
+
+        .mud-table-head {
+        background: rgba(30, 41, 59, 0.9) !important;
+        }
+
+        .mud-table-cell {
+        color: #e2e8f0 !important;
+        }
+
+        .mud-table-head .mud-table-cell {
+        font-weight: 700 !important;
+        color: #94a3b8 !important;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        }
+
+        /* 🎯 BUTTON STYLE */
+        .action-btn {
+        border-radius: 12px !important;
+        font-weight: 600 !important;
+        background: linear-gradient(135deg, #6366f1, #8b5cf6) !important;
+        color: white !important;
+        box-shadow: 0 8px 20px rgba(99,102,241,0.4) !important;
+        }
+
+        /* 📦 EMPTY STATE BOX */
+        .mud-paper[style*="dashed"] {
+        background: rgba(30, 41, 59, 0.4) !important;
+        border: 2px dashed rgba(148, 163, 184, 0.2) !important;
+        }
+
+        /* 🔘 FAB BUTTON */
+        .mobile-fab .mud-fab {
+        background: linear-gradient(135deg, #6366f1, #8b5cf6) !important;
+        color: white !important;
+        }
+
+        /* 📱 RESPONSIVE IMPROVEMENTS */
+        @@media (max-width: 768px) {
+        .section-title {
+        font-size: 1.4rem !important;
+        }
+
+        .stat-card {
+        padding: 16px !important;
+        }
+        }
+</style>
+<div class="dashboard-wrapper">
+    <MudContainer MaxWidth="MaxWidth.Large" Class="pt-8">
+
+        <!-- ── INTERVIEWER VIEW ─────────────────────────── -->
+        @if (userRole == "Interviewer" || userRole == "Admin")
+            {<!-- Header -->
+                <MudGrid AlignItems="AlignItems.Center" Class="mb-8">
+                    <MudItem xs="12" sm="8">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
+                            <MudText Typo="Typo.h4" Class="section-title">
+                                Hello, @userName 👋
+                            </MudText>
+                            <span class="role-badge-interviewer">Interviewer</span>
+                        </MudStack>
+                        <MudText Typo="Typo.body1" Color="Color.Secondary">
+                            You have <b>@scheduledCount</b> interviews scheduled.
+                            @if (inProgressCount > 0)
+                            {
+                                <span style="color:#f59e0b; font-weight:700;">
+                                    @inProgressCount in progress now.
+                                </span>
+                            }
+                        </MudText>
+                    </MudItem>
+                    <MudItem xs="12" sm="4" Class="d-flex justify-sm-end">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Size="Size.Large"
+                                   StartIcon="@Icons.Material.Filled.Add"
+                                   OnClick="OpenScheduleDialog"
+                                   Style="border-radius:12px; padding:12px 24px; font-weight:700;">
+                            Schedule Interview
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+
+                <!-- Interviewer Stats -->
+                <MudGrid Class="mb-10">
+                    <MudItem xs="6" md="3">
+                        <MudPaper Elevation="0" Class="pa-6 rounded-xl stat-card">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block"
+                                     Style="font-weight:700; text-transform:uppercase;">
+                                Scheduled
+                            </MudText>
+                            <div class="d-flex align-center justify-space-between">
+                                <MudText Typo="Typo.h3" Style="font-weight:900;">@scheduledCount</MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.Event"
+                                         Color="Color.Primary"
+                                         Style="font-size:2rem; opacity:0.2;" />
+                            </div>
+                        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="6" md="3">
+                        <MudPaper Elevation="0" Class="pa-6 rounded-xl stat-card">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block"
+                                     Style="font-weight:700; text-transform:uppercase;">
+                                In Progress
+                            </MudText>
+                            <div class="d-flex align-center justify-space-between">
+                                <MudText Typo="Typo.h3" Style="font-weight:900;" Color="Color.Warning">
+                                    @inProgressCount
+                                </MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.Bolt"
+                                         Color="Color.Warning"
+                                         Style="font-size:2rem; opacity:0.2;" />
+                            </div>
+                        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="6" md="3">
+                        <MudPaper Elevation="0" Class="pa-6 rounded-xl stat-card">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block"
+                                     Style="font-weight:700; text-transform:uppercase;">
+                                Completed
+                            </MudText>
+                            <div class="d-flex align-center justify-space-between">
+                                <MudText Typo="Typo.h3" Style="font-weight:900;" Color="Color.Success">
+                                    @completedCount
+                                </MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                                         Color="Color.Success"
+                                         Style="font-size:2rem; opacity:0.2;" />
+                            </div>
+                        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="6" md="3">
+                        <MudPaper Elevation="0" Class="pa-6 rounded-xl stat-card">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block"
+                                     Style="font-weight:700; text-transform:uppercase;">
+                                Total Submissions
+                            </MudText>
+                            <div class="d-flex align-center justify-space-between">
+                                <MudText Typo="Typo.h3" Style="font-weight:900;" Color="Color.Info">
+                                    @totalSubmissions
+                                </MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.Code"
+                                         Color="Color.Info"
+                                         Style="font-size:2rem; opacity:0.2;" />
+                            </div>
+                        </MudPaper>
+                    </MudItem>
+                </MudGrid>
+
+                <!-- Upcoming Sessions -->
+                <div class="d-flex align-center mb-6">
+                    <MudIcon Icon="@Icons.Material.Filled.Upcoming" Color="Color.Primary" Class="mr-2" />
+                    <MudText Typo="Typo.h5" Style="font-weight:700;">Upcoming Sessions</MudText>
+                </div>
+
+                @if (isLoading)
+                {
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" Class="rounded-xl mb-4" />
+                }
+                else if (!upcomingInterviews.Any())
+                {
+                    <MudPaper Elevation="0" Class="pa-12 text-center rounded-xl"
+                              Style="background:transparent; border:2px dashed #e0e0e0;">
+                        <MudIcon Icon="@Icons.Material.TwoTone.Coffee"
+                                 Size="Size.Large" Color="Color.Secondary"
+                                 Class="mb-4" Style="font-size:64px;" />
+                        <MudText Typo="Typo.h6">All caught up!</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            No interviews scheduled. Click Schedule Interview to create one.
+                        </MudText>
+                    </MudPaper>
+                }
+                else
+                {
+                    <MudGrid>
+                        @foreach (var interview in upcomingInterviews)
+                        {
+                            <MudItem xs="12" md="6" lg="4">
+                                <InterviewCard Interview="interview"
+                                               CurrentUserId="@currentUserId"
+                                               OnJoin="JoinRoom" />
+                            </MudItem>
+                        }
+                    </MudGrid>
+                }
+
+                <!-- Interviewer History Table -->
+            @if (pastInterviews.Any())
+            {
+                <div class="d-flex align-center mt-12 mb-6">
+                    <MudIcon Icon="@Icons.Material.Filled.History"
+                    Color="Color.Secondary" Class="mr-2" />
+                    <MudText Typo="Typo.h5" Style="font-weight:700;">Candidate History</MudText>
+                </div>
+                <MudPaper Elevation="0" Class="rounded-xl overflow-hidden"
+                Style="border:1px solid rgba(0,0,0,0.06);">
+                    <MudTable Items="pastInterviews" Hover="true" Elevation="0" Class="pa-2">
+                        <HeaderContent>
+                            <MudTh>Candidate</MudTh>
+                            <MudTh>Position</MudTh>
+                            <MudTh>Date</MudTh>
+                            <MudTh>Status</MudTh>
+                            <MudTh>Submissions</MudTh>
+                        </HeaderContent>
+                        <RowTemplate Context="interview">
+                            <MudTd>
+                                <div class="d-flex align-center">
+                                    <MudAvatar Color="Color.Primary" Size="Size.Small" Class="mr-3">
+                                        @interview.Candidate.FullName[0]
+                                    </MudAvatar>
+                                    <MudText Typo="Typo.body2" Style="font-weight:600;">
+                                        @interview.Candidate.FullName
+                                    </MudText>
+                                </div>
+                            </MudTd>
+                            <MudTd>@interview.Title</MudTd>
+                            <MudTd>@interview.ScheduledAt.ToString("MMM dd, yyyy")</MudTd>
+                            <MudTd><StatusBadge Status="interview.Status" /></MudTd>
+                            <MudTd>
+                                <MudChip T="string" Size="Size.Small"
+                                Color="@(interview.Submissions.Any(s => s.Status == SubmissionStatus.Accepted)
+                                                     ? Color.Success : Color.Default)">
+                                    @interview.Submissions.Count submitted
+                                </MudChip>
+                            </MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudPaper>
+            }
+            <MudDialog @bind-Visible="scheduleDialogOpen"
+                           Options="new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true }">
+                    <TitleContent>
+                        <MudText Typo="Typo.h5" Style="font-weight:800;">Schedule Interview</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            Invite a candidate to a new live session.
+                        </MudText>
+                    </TitleContent>
+                    <DialogContent>
+                        <MudStack Spacing="4" Class="mt-4">
+                            <MudTextField @bind-Value="newTitle"
+                                          Label="Position Title"
+                                          Placeholder="e.g. Senior Frontend Engineer"
+                                          Variant="Variant.Outlined" />
+                            <MudTextField @bind-Value="newCandidateEmail"
+                                          Label="Candidate Email"
+                                          Variant="Variant.Outlined"
+                                          Adornment="Adornment.Start"
+                                          AdornmentIcon="@Icons.Material.Filled.Email" />
+                            <MudGrid Spacing="2">
+                                <MudItem xs="7">
+                                    <MudDatePicker @bind-Date="scheduledDate"
+                                                   Label="Date"
+                                                   Variant="Variant.Outlined" />
+                                </MudItem>
+                                <MudItem xs="5">
+                                    <MudTimePicker @bind-Time="scheduledTime"
+                                                   Label="Time"
+                                                   Variant="Variant.Outlined" />
+                                </MudItem>
+                            </MudGrid>
+                            <MudTextField @bind-Value="newDescription"
+                                          Label="Internal Notes"
+                                          Lines="3"
+                                          Variant="Variant.Outlined" />
+                            @if (!string.IsNullOrEmpty(scheduleError))
+                            {
+                                <MudAlert Severity="Severity.Error">@scheduleError</MudAlert>
+                            }
+                        </MudStack>
+                    </DialogContent>
+                    <DialogActions>
+                        <MudButton OnClick="CloseScheduleDialog" Class="px-6">Cancel</MudButton>
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   OnClick="@(async () => await ScheduleInterview())"
+                                   Disabled="isScheduling"
+                                   Class="px-8 py-2 rounded-lg">
+                            @if (isScheduling)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                            }
+                            Send Invitation
+                        </MudButton>
+                    </DialogActions>
+                </MudDialog>
+            }
+
+        @* Replace AuthorizeView Roles="Candidate" block with: *@
+        @if (userRole == "Candidate")
+        {
+                <!-- Header -->
+                <MudGrid AlignItems="AlignItems.Center" Class="mb-8">
+                    <MudItem xs="12">
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
+                            <MudText Typo="Typo.h4" Class="section-title">
+                                Hello, @userName 👋
+                            </MudText>
+                            <span class="role-badge-candidate">Candidate</span>
+                        </MudStack>
+                        <MudText Typo="Typo.body1" Color="Color.Secondary">
+                            @if (scheduledCount > 0)
+                            {
+                                <span>
+                                    You have <b>@scheduledCount</b> upcoming
+                                    interview@(scheduledCount > 1 ? "s" : ""). Good luck!
+                                </span>
+                            }
+                            else
+                            {
+                                <span>No upcoming interviews. Stay prepared!</span>
+                            }
+                        </MudText>
+                    </MudItem>
+                </MudGrid>
+
+                <!-- Candidate Stats -->
+                <MudGrid Class="mb-10">
+                    <MudItem xs="6" md="3">
+                        <MudPaper Elevation="0" Class="pa-6 rounded-xl stat-card">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block"
+                                     Style="font-weight:700; text-transform:uppercase;">
+                                Upcoming
+                            </MudText>
+                            <div class="d-flex align-center justify-space-between">
+                                <MudText Typo="Typo.h3" Style="font-weight:900;">@scheduledCount</MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.Event"
+                                         Color="Color.Primary"
+                                         Style="font-size:2rem; opacity:0.2;" />
+                            </div>
+                        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="6" md="3">
+                        <MudPaper Elevation="0" Class="pa-6 rounded-xl stat-card">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block"
+                                     Style="font-weight:700; text-transform:uppercase;">
+                                Completed
+                            </MudText>
+                            <div class="d-flex align-center justify-space-between">
+                                <MudText Typo="Typo.h3" Style="font-weight:900;" Color="Color.Success">
+                                    @completedCount
+                                </MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle"
+                                         Color="Color.Success"
+                                         Style="font-size:2rem; opacity:0.2;" />
+                            </div>
+                        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="6" md="3">
+                        <MudPaper Elevation="0" Class="pa-6 rounded-xl stat-card">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block"
+                                     Style="font-weight:700; text-transform:uppercase;">
+                                Best Score
+                            </MudText>
+                            <div class="d-flex align-center justify-space-between">
+                                <MudText Typo="Typo.h3" Style="font-weight:900;" Color="Color.Warning">
+                                    @bestScore<span style="font-size:1rem;">%</span>
+                                </MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.EmojiEvents"
+                                         Color="Color.Warning"
+                                         Style="font-size:2rem; opacity:0.2;" />
+                            </div>
+                        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="6" md="3">
+                        <MudPaper Elevation="0" Class="pa-6 rounded-xl stat-card">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1 d-block"
+                                     Style="font-weight:700; text-transform:uppercase;">
+                                Submissions
+                            </MudText>
+                            <div class="d-flex align-center justify-space-between">
+                                <MudText Typo="Typo.h3" Style="font-weight:900;" Color="Color.Info">
+                                    @mySubmissions.Count
+                                </MudText>
+                                <MudIcon Icon="@Icons.Material.Filled.Code"
+                                         Color="Color.Info"
+                                         Style="font-size:2rem; opacity:0.2;" />
+                            </div>
+                        </MudPaper>
+                    </MudItem>
+                </MudGrid>
+
+                <!-- Candidate Upcoming Interviews -->
+                <div class="d-flex align-center mb-6">
+                    <MudIcon Icon="@Icons.Material.Filled.Upcoming" Color="Color.Primary" Class="mr-2" />
+                    <MudText Typo="Typo.h5" Style="font-weight:700;">My Interviews</MudText>
+                </div>
+
+                @if (isLoading)
+                {
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="200px" Class="rounded-xl mb-4" />
+                }
+                else if (!upcomingInterviews.Any())
+                {
+                    <MudPaper Elevation="0" Class="pa-12 text-center rounded-xl"
+                              Style="background:transparent; border:2px dashed #e0e0e0;">
+                        <MudIcon Icon="@Icons.Material.TwoTone.Coffee"
+                                 Size="Size.Large" Color="Color.Secondary"
+                                 Class="mb-4" Style="font-size:64px;" />
+                        <MudText Typo="Typo.h6">No interviews yet</MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            An interviewer will send you an invitation.
+                        </MudText>
+                    </MudPaper>
+                }
+                else
+                {
+                    <MudGrid>
+                        @foreach (var interview in upcomingInterviews)
+                        {
+                            <MudItem xs="12" md="6" lg="4">
+                                <InterviewCard Interview="interview"
+                                               CurrentUserId="@currentUserId"
+                                               OnJoin="JoinRoom" />
+                            </MudItem>
+                        }
+                    </MudGrid>
+                }
+
+                <!-- Candidate Submission History -->
+                @if (mySubmissions.Any())
+                {
+                    <div class="d-flex align-center mt-12 mb-6">
+                        <MudIcon Icon="@Icons.Material.Filled.Code"
+                                 Color="Color.Secondary" Class="mr-2" />
+                        <MudText Typo="Typo.h5" Style="font-weight:700;">My Submissions</MudText>
+                    </div>
+                    <MudPaper Elevation="0" Class="rounded-xl overflow-hidden"
+                              Style="border:1px solid rgba(0,0,0,0.06);">
+                        <MudTable Items="mySubmissions" Hover="true" Elevation="0" Class="pa-2">
+                            <HeaderContent>
+                                <MudTh>Language</MudTh>
+                                <MudTh>Status</MudTh>
+                                <MudTh>Score</MudTh>
+                                <MudTh>Time</MudTh>
+                                <MudTh>Submitted</MudTh>
+                            </HeaderContent>
+                            <RowTemplate Context="submission">
+                                <MudTd>
+                                    <MudChip T="string" Size="Size.Small">@submission.Language</MudChip>
+                                </MudTd>
+                                <MudTd>
+                                    <MudChip T="string" Size="Size.Small"
+                                             Color="@(submission.Status == SubmissionStatus.Accepted? Color.Success : Color.Error)">
+                                        @submission.Status
+                                    </MudChip>
+                                </MudTd>
+                                <MudTd>
+                                    <MudText Typo="Typo.body2" Style="font-weight:700;">
+                                        @submission.Score / 100
+                                    </MudText>
+                                </MudTd>
+                                <MudTd>@submission.ExecutionTimeMs ms</MudTd>
+                                <MudTd>@submission.SubmittedAt.ToString("MMM d, HH:mm")</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </MudPaper>
+                }
+        }
+
+        @* Replace Mobile FAB AuthorizeView with: *@
+        @if (userRole == "Interviewer" || userRole == "Admin")
+        {
+            <MudHidden Breakpoint="Breakpoint.SmAndUp">
+                <div class="mobile-fab">
+                    <MudFab Color="Color.Primary"
+                            StartIcon="@Icons.Material.Filled.Add"
+                            OnClick="OpenScheduleDialog" />
+                </div>
+            </MudHidden>
+        }
+
+    </MudContainer>
+</div>
+
+<!-- Schedule Dialog — Interviewer only -->
+
+
+@code {
+    private string currentUserId = string.Empty;
+    private string userName      = string.Empty;
+
+    private List<Interview>   upcomingInterviews = new();
+    private List<Interview>   pastInterviews     = new();
+    private List<Submission>  mySubmissions      = new();
+
+    private bool isLoading        = true;
+    private bool scheduleDialogOpen = false;
+    private bool isScheduling       = false;
+
+    private int scheduledCount   = 0;
+    private int inProgressCount  = 0;
+    private int completedCount   = 0;
+    private int totalCount       = 0;
+    private int totalSubmissions = 0;
+    private int bestScore        = 0;
+
+    // Dialog fields
+    private string    newTitle          = string.Empty;
+    private string    newCandidateEmail = string.Empty;
+    private string    newDescription    = string.Empty;
+    private DateTime? scheduledDate     = DateTime.Today.AddDays(1);
+    private TimeSpan? scheduledTime     = new TimeSpan(10, 0, 0);
+    private string    scheduleError     = string.Empty;
+
+    private string userRole = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthState.GetAuthenticationStateAsync();
+        currentUserId = auth.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                        ?? string.Empty;
+        userName = auth.User.FindFirstValue(ClaimTypes.Name) ?? "there";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        // Read role from localStorage
+        userRole = await JS.InvokeAsync<string>(
+            "localStorage.getItem", "userRole") ?? string.Empty;
+
+        // Read name if not from auth
+        if (string.IsNullOrEmpty(userName) || userName == "there")
+        {
+            userName = await JS.InvokeAsync<string>(
+                "localStorage.getItem", "userName") ?? "there";
+        }
+
+        // ── Read email from localStorage ──────────────
+        var userEmail = await JS.InvokeAsync<string>(
+            "localStorage.getItem", "userId") ?? string.Empty;
+        // ─────────────────────────────────────────────
+
+        // ── Convert email → actual userId via UserManager ──
+        if (!string.IsNullOrEmpty(userEmail))
+        {
+            var user = await UserManager.FindByEmailAsync(userEmail);
+            currentUserId = user?.Id ?? string.Empty;
+        }
+
+        // ── Fallback to auth state ────────────────────
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            var auth = await AuthState.GetAuthenticationStateAsync();
+            currentUserId = auth.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                            ?? string.Empty;
+        }
+
+        Console.WriteLine($">>> DASHBOARD: email={userEmail} userId={currentUserId} role={userRole}");
+        await LoadInterviewsAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadInterviewsAsync()
+    {
+        isLoading = true;
+        var all   = await InterviewSvc.GetForUserAsync(currentUserId);
+
+        upcomingInterviews = all
+            .Where(i => i.Status == InterviewStatus.Scheduled
+                     || i.Status == InterviewStatus.InProgress)
+            .OrderBy(i => i.ScheduledAt)
+            .ToList();
+
+        pastInterviews = all
+            .Where(i => i.Status == InterviewStatus.Completed
+                     || i.Status == InterviewStatus.Cancelled)
+            .OrderByDescending(i => i.ScheduledAt)
+            .ToList();
+
+        scheduledCount   = all.Count(i => i.Status == InterviewStatus.Scheduled);
+        inProgressCount  = all.Count(i => i.Status == InterviewStatus.InProgress);
+        completedCount   = all.Count(i => i.Status == InterviewStatus.Completed);
+        totalCount       = all.Count;
+
+        // Interviewer — total submissions across all their interviews
+        totalSubmissions = pastInterviews
+            .SelectMany(i => i.Submissions)
+            .Count();
+
+        // Candidate — their own submissions + best score
+        mySubmissions = pastInterviews
+            .SelectMany(i => i.Submissions)
+            .OrderByDescending(s => s.SubmittedAt)
+            .ToList();
+
+        bestScore = mySubmissions.Any()
+            ? mySubmissions.Max(s => s.Score)
+            : 0;
+
+        isLoading = false;
+    }
+
+    private void OpenScheduleDialog()  => scheduleDialogOpen = true;
+    private void CloseScheduleDialog() => scheduleDialogOpen = false;
+
+    private async Task ScheduleInterview()
+    {
+        scheduleError = string.Empty;
+
+        // ── Debug: check currentUserId ──────────────────
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            // Try reading from localStorage as fallback
+            currentUserId = await JS.InvokeAsync<string>(
+                "localStorage.getItem", "userId") ?? string.Empty;
+        }
+
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            scheduleError = "Session expired. Please log in again.";
+            return;
+        }
+        // ────────────────────────────────────────────────
+
+        if (string.IsNullOrWhiteSpace(newTitle)          ||
+            string.IsNullOrWhiteSpace(newCandidateEmail) ||
+            scheduledDate is null ||
+            scheduledTime is null)
+        {
+            scheduleError = "Please fill in all required fields.";
+            return;
+        }
+
+        isScheduling = true;
+
+        try
+        {
+            var candidate = await UserManager.FindByEmailAsync(newCandidateEmail);
+            if (candidate is null)
+            {
+                scheduleError = "No user found with that email address.";
+                isScheduling  = false;
+                return;
+            }
+
+            var scheduledAt = DateTime.SpecifyKind(
+                scheduledDate.Value.Date + scheduledTime.Value,
+                DateTimeKind.Utc);
+
+            await InterviewSvc.CreateAsync(
+                interviewerId: currentUserId,
+                candidateId:   candidate.Id,
+                title:         newTitle,
+                scheduledAt:   scheduledAt,
+                description:   newDescription);
+
+            CloseScheduleDialog();
+            await LoadInterviewsAsync();
+        }
+        catch (Exception ex)
+        {
+            var inner = ex.InnerException?.Message ?? "no inner exception";
+            scheduleError = $"Error: {ex.Message} | Inner: {inner}";
+            Console.WriteLine($">>> SCHEDULE ERROR: {ex}");
+        }
+        finally
+        {
+            isScheduling = false;
+            StateHasChanged();
+        }
+    }
+
+    private string GetOtherParty(Interview i) =>
+        i.InterviewerId == currentUserId
+            ? i.Candidate?.FullName ?? "Unknown"
+            : i.Interviewer?.FullName ?? "Unknown";
+
+    private void JoinRoom(string roomCode) =>
+        Nav.NavigateTo($"/room/{roomCode}");
+}
